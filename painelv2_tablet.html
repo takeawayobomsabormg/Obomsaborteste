@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>COMANDO CENTRAL PRO - O BOM SABOR</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --bg: #000000; --sidebar: #0a0a0a; --card: #111111;
+            --accent: #e67e22; --green: #27ae60; --red: #c0392b;
+            --border: #222; --text: #eee; --gold: #f1c40f;
+        }
+
+        body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', Tahoma, sans-serif; margin: 0; display: flex; height: 100vh; overflow: hidden; }
+        
+        /* Sidebar */
+        .sidebar { width: 220px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 20px 10px; }
+        .nav-btn { background: transparent; border: none; color: #666; padding: 15px; text-align: left; border-radius: 10px; cursor: pointer; display: flex; align-items: center; gap: 12px; font-weight: bold; margin-bottom: 5px; }
+        .nav-btn.active { background: rgba(230, 126, 34, 0.1); color: var(--accent); }
+
+        /* Content Area */
+        .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .view { display: none; height: 100%; padding: 20px; overflow-y: auto; }
+        .view.active { display: flex; flex-direction: column; }
+
+        /* Pedidos Grid */
+        .pedidos-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; height: 100%; }
+        .coluna { background: #050505; border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; }
+        .col-h { padding: 15px; font-size: 0.7rem; font-weight: 900; text-transform: uppercase; border-bottom: 1px solid var(--border); letter-spacing: 1px; }
+
+        /* Stock Table - ESTILO PROFISSIONAL */
+        .stock-box { background: var(--card); border-radius: 10px; border: 1px solid var(--border); overflow: hidden; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        th { background: #181818; padding: 12px; text-align: left; color: #555; text-transform: uppercase; font-size: 0.7rem; }
+        td { padding: 8px 12px; border-bottom: 1px solid #1a1a1a; }
+        
+        .cat-header { background: #0d0d0d; color: var(--accent); font-weight: bold; padding: 10px 12px; font-size: 0.8rem; border-bottom: 1px solid var(--border); }
+        
+        input { background: #000; border: 1px solid #333; color: white; padding: 6px; border-radius: 4px; width: 100%; }
+        input.price { color: var(--gold); text-align: center; font-weight: bold; }
+
+        /* Status Buttons */
+        .btn-status { border: none; padding: 6px 12px; border-radius: 6px; font-weight: 800; font-size: 0.65rem; cursor: pointer; text-transform: uppercase; width: 100%; }
+        .status-on { background: rgba(39, 174, 96, 0.15); color: var(--green); border: 1px solid var(--green); }
+        .status-off { background: rgba(192, 57, 43, 0.15); color: var(--red); border: 1px solid var(--red); }
+
+        /* Pedido Card */
+        .p-card { background: var(--card); border-radius: 10px; border: 1px solid var(--border); border-top: 4px solid var(--accent); padding: 15px; margin-bottom: 15px; }
+        .p-btn { width: 100%; padding: 12px; border: none; border-radius: 8px; background: var(--green); color: black; font-weight: bold; cursor: pointer; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2 style="color:var(--accent); text-align:center; font-size:1.2rem;">ADMIN Sabor</h2>
+        <button class="nav-btn active" onclick="tab('pedidos', this)"><i class="fas fa-receipt"></i> Pedidos</button>
+        <button class="nav-btn" onclick="tab('stock', this)"><i class="fas fa-utensils"></i> Stock/Preços</button>
+        <button class="nav-btn" onclick="tab('config', this)"><i class="fas fa-cog"></i> Terminal</button>
+    </div>
+
+    <div class="main">
+        <div id="view-pedidos" class="view active">
+            <div class="pedidos-grid">
+                <div class="coluna"><div class="col-h" style="color:var(--accent)">Entrada / Cozinha</div><div id="list-novos" style="padding:10px"></div></div>
+                <div class="coluna"><div class="col-h" style="color:var(--green)">Pronto p/ Entrega</div><div id="list-pronto" style="padding:10px"></div></div>
+                <div class="coluna"><div class="col-h" style="color:#444">Histórico</div><div id="list-hist" style="padding:10px"></div></div>
+            </div>
+        </div>
+
+        <div id="view-stock" class="view">
+            <div style="display:flex; justify-content:space-between; margin-bottom:20px;">
+                <h2 style="margin:0">Gestão de Menu</h2>
+                <button onclick="adicionar()" style="background:var(--accent); border:none; padding:10px 20px; border-radius:8px; color:white; font-weight:bold; cursor:pointer;">+ Novo Item</button>
+            </div>
+            
+            <div class="stock-box">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:40%">Produto</th>
+                            <th style="width:15%">Dose (€)</th>
+                            <th style="width:15%">Meia (€)</th>
+                            <th style="width:20%">Estado</th>
+                            <th style="width:10%"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="stock-table"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = { databaseURL: "https://o-bom-sabor-default-rtdb.europe-west1.firebasedatabase.app" };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        function tab(id, btn) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('view-'+id).classList.add('active');
+            btn.classList.add('active');
+        }
+
+        // --- GESTÃO DE STOCK ---
+        const categorias = ["Pratos do Dia", "Grelhados", "Pizzas", "Acompanhamentos", "Bebidas"];
+
+        db.ref('estoque').on('value', snap => {
+            const table = document.getElementById('stock-table');
+            table.innerHTML = '';
+            
+            categorias.forEach(cat => {
+                table.innerHTML += `<tr><td colspan="5" class="cat-header">${cat}</td></tr>`;
+                snap.forEach(child => {
+                    const p = child.val();
+                    const id = child.key;
+                    if(p.cat === cat) {
+                        table.innerHTML += `
+                            <tr>
+                                <td><input type="text" value="${p.nome}" onchange="up('${id}','nome',this.value)"></td>
+                                <td><input type="number" class="price" value="${p.preco || 0}" onchange="up('${id}','preco',this.value)"></td>
+                                <td><input type="number" class="price" value="${p.preco_meia || 0}" onchange="up('${id}','preco_meia',this.value)"></td>
+                                <td>
+                                    <button onclick="tg('${id}',${p.esgotado})" class="btn-status ${p.esgotado ? 'status-off' : 'status-on'}">
+                                        ${p.esgotado ? 'ESGOTADO' : 'DISPONÍVEL'}
+                                    </button>
+                                </td>
+                                <td style="text-align:center"><i class="fas fa-trash" onclick="del('${id}')" style="color:#222; cursor:pointer"></i></td>
+                            </tr>`;
+                    }
+                });
+            });
+        });
+
+        function up(id, c, v) { db.ref('estoque/'+id).update({[c]: v}); }
+        function tg(id, e) { db.ref('estoque/'+id).update({esgotado: !e}); }
+        function del(id) { if(confirm("Apagar?")) db.ref('estoque/'+id).remove(); }
+        function adicionar() {
+            const n = prompt("Nome:");
+            const c = prompt("Categoria (Ex: Pratos do Dia, Grelhados...):");
+            if(n && c) db.ref('estoque').push({ nome: n, cat: c, preco: 0, preco_meia: 0, esgotado: false });
+        }
+
+        // --- GESTÃO DE PEDIDOS ---
+        db.ref('pedidos').on('value', snap => {
+            const lists = { novo: '', pronto: '', hist: '' };
+            snap.forEach(child => {
+                const p = child.val();
+                const id = child.key;
+                const st = p.status || 'novo';
+                const card = `
+                    <div class="p-card">
+                        <div style="display:flex; justify-content:space-between; font-size:0.8rem;"><b>#${id.slice(-4)} - ${p.cliente}</b> <span>${p.total}€</span></div>
+                        <div style="margin:10px 0; font-size:0.85rem; color:#888">${p.itens ? p.itens.map(i => i.quantidade+'x '+i.nome).join('<br>') : ''}</div>
+                        ${st === 'novo' ? `<button class="p-btn" onclick="db.ref('pedidos/${id}').update({status:'pronto'})">MARCAR PRONTO</button>` : ''}
+                    </div>`;
+                if(st === 'novo') lists.novo += card;
+                else if(st === 'pronto') lists.pronto += card;
+                else lists.hist += card;
+            });
+            document.getElementById('list-novos').innerHTML = lists.novo;
+            document.getElementById('list-pronto').innerHTML = lists.pronto;
+            document.getElementById('list-hist').innerHTML = lists.hist;
+        });
+    </script>
+</body>
+</html>
